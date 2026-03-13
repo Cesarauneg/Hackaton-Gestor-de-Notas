@@ -413,6 +413,11 @@
 </div>
 
 <script>
+// Si ya hay sesión activa, redirigir directamente al listado
+if (localStorage.getItem('token')) {
+  window.location.href = 'notes-list.html';
+}
+
 function switchTab(tab) {
   document.querySelectorAll('.tab').forEach((t, i) => {
     t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'));
@@ -421,31 +426,55 @@ function switchTab(tab) {
   document.getElementById('registerForm').classList.toggle('active', tab === 'register');
 }
 
-function handleLogin() {
+async function handleLogin() {
   const email = document.getElementById('loginEmail').value.trim();
   const pass = document.getElementById('loginPass').value;
   const err = document.getElementById('loginError');
+  const btn = document.querySelector('#loginForm .btn-primary');
 
   if (!email || !pass) {
     err.textContent = 'Por favor, completa todos los campos.';
     err.classList.add('show'); return;
   }
   err.classList.remove('show');
-  // Simulated: redirect to notes list
-  window.location.href = 'notes-list.html';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      err.textContent = data.error || 'Credenciales incorrectas.';
+      err.classList.add('show');
+      return;
+    }
+
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('user', JSON.stringify(data.user));
+    window.location.href = 'notes-list.html';
+  } catch (e) {
+    err.textContent = 'Error de conexión. Inténtalo de nuevo.';
+    err.classList.add('show');
+  } finally {
+    btn.disabled = false;
+  }
 }
 
-function handleRegister() {
+async function handleRegister() {
   let valid = true;
-  const user = document.getElementById('regUser').value.trim();
+  const username = document.getElementById('regUser').value.trim();
   const email = document.getElementById('regEmail').value.trim();
   const pass = document.getElementById('regPass').value;
   const pass2 = document.getElementById('regPass2').value;
 
-  [['regUser','regUserErr', !user],
-   ['regEmail','regEmailErr', !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)],
-   ['regPass','regPassErr', pass.length < 8],
-   ['regPass2','regPass2Err', pass !== pass2]
+  [['regUser', 'regUserErr', !username],
+   ['regEmail', 'regEmailErr', !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)],
+   ['regPass', 'regPassErr', pass.length < 8],
+   ['regPass2', 'regPass2Err', pass !== pass2],
   ].forEach(([inputId, errId, condition]) => {
     document.getElementById(inputId).classList.toggle('error', condition);
     document.getElementById(errId).classList.toggle('show', condition);
@@ -453,9 +482,36 @@ function handleRegister() {
   });
 
   if (!valid) return;
-  document.getElementById('registerSuccess').classList.add('show');
-  document.getElementById('registerError').classList.remove('show');
-  setTimeout(() => switchTab('login'), 1800);
+
+  const registerError = document.getElementById('registerError');
+  const registerSuccess = document.getElementById('registerSuccess');
+  const btn = document.querySelector('#registerForm .btn-primary');
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, email, password: pass }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      registerError.textContent = data.error || 'Error al crear la cuenta.';
+      registerError.classList.add('show');
+      registerSuccess.classList.remove('show');
+      return;
+    }
+
+    registerSuccess.classList.add('show');
+    registerError.classList.remove('show');
+    setTimeout(() => switchTab('login'), 1800);
+  } catch (e) {
+    registerError.textContent = 'Error de conexión. Inténtalo de nuevo.';
+    registerError.classList.add('show');
+  } finally {
+    btn.disabled = false;
+  }
 }
 </script>
 </body>

@@ -528,7 +528,7 @@
 
   <div class="sidebar-footer">
     <button class="btn-new" onclick="newNote()">+ Nueva nota</button>
-    <button class="btn-logout" onclick="window.location.href='auth.html'" title="Cerrar sesión">⏻</button>
+    <button class="btn-logout" onclick="logout()" title="Cerrar sesión">⏻</button>
   </div>
 </div>
 
@@ -575,30 +575,67 @@
 </div>
 
 <script>
-const NOTES = [
-  { id:1, titulo:'Reunión del lunes', contenido:'Revisar el informe de ventas antes de la junta. Preparar diapositivas para el equipo de marketing y confirmar asistencia de los directores.', created_at:'2026-03-13T10:22:00', updated_at:'2026-03-13T10:22:00' },
-  { id:2, titulo:'Ideas para el blog', contenido:'Artículo sobre productividad personal. Tips de organización, métodos de escritura y cómo mantener la consistencia en proyectos largos.', created_at:'2026-03-12T16:05:00', updated_at:'2026-03-12T18:30:00' },
-  { id:3, titulo:'Receta de focaccia', contenido:'500g harina, 350ml agua tibia, 7g levadura seca, 10g sal, 50ml aceite de oliva. Fermentar 2 horas a temperatura ambiente. Hornear 220°C.', created_at:'2026-03-11T09:10:00', updated_at:'2026-03-11T09:10:00' },
-  { id:4, titulo:'Libros pendientes', contenido:'El nombre del viento — Patrick Rothfuss. Dune — Frank Herbert. Cien años de soledad — García Márquez. La biblioteca de Babel — Borges.', created_at:'2026-03-10T21:00:00', updated_at:'2026-03-10T21:00:00' },
-  { id:5, titulo:'Gastos de marzo', contenido:'Alquiler: 850€ / Supermercado: 120€ / Internet: 35€ / Transporte: 45€ / Ocio: 80€. Total estimado: 1.130€', created_at:'2026-03-01T08:00:00', updated_at:'2026-03-08T12:00:00' },
-  { id:6, titulo:'Contraseñas de prueba', contenido:'No almacenes contraseñas reales aquí. Usa un gestor de contraseñas dedicado como Bitwarden o 1Password para mayor seguridad.', created_at:'2026-02-28T14:30:00', updated_at:'2026-02-28T14:30:00' },
-];
+// ── Auth guard ──────────────────────────────────────────────────────────────
+const TOKEN = localStorage.getItem('token');
+if (!TOKEN) window.location.href = 'auth.html';
 
-let notes = [...NOTES];
+// Mostrar info del usuario en la sidebar
+const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+if (currentUser.email) {
+  document.querySelector('.user-name').textContent = currentUser.email;
+  const initials = (currentUser.username || currentUser.email).substring(0, 2).toUpperCase();
+  document.querySelector('.avatar').textContent = initials;
+}
+
+// ── Estado ──────────────────────────────────────────────────────────────────
+let notes = [];
 let deleteTarget = null;
+
+const AUTH_HEADERS = {
+  'Content-Type': 'application/json',
+  'Authorization': `Bearer ${TOKEN}`,
+};
+
+// ── API ──────────────────────────────────────────────────────────────────────
+async function loadNotes() {
+  try {
+    const res = await fetch('/api/notes', { headers: AUTH_HEADERS });
+    if (res.status === 401) { logout(); return; }
+    if (!res.ok) throw new Error();
+    notes = await res.json();
+    render(notes);
+  } catch (e) {
+    console.error('Error cargando notas', e);
+  }
+}
+
+async function deleteNote(id) {
+  const res = await fetch(`/api/notes/${id}`, {
+    method: 'DELETE',
+    headers: AUTH_HEADERS,
+  });
+  if (res.status === 401) { logout(); return; }
+  if (!res.ok) throw new Error('Error al eliminar');
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
 
 function fmt(dateStr) {
   const d = new Date(dateStr);
   return d.toLocaleDateString('es-ES', { day:'numeric', month:'short', year:'numeric' });
 }
 
+// ── Render ───────────────────────────────────────────────────────────────────
 function renderSidebar(list) {
   const nav = document.getElementById('notesNav');
   nav.innerHTML = list.map(n => `
-    <div class="note-item" onclick="openNote(${n.id})">
-      <div class="note-title">${n.titulo}</div>
+    <div class="note-item" onclick="openNote('${n.id}')">
+      <div class="note-title">${escHtml(n.titulo)}</div>
       <div class="note-date">${fmt(n.updated_at)}</div>
-      <div class="note-preview">${n.contenido.substring(0,50)}…</div>
+      <div class="note-preview">${escHtml(n.contenido.substring(0, 50))}…</div>
     </div>
   `).join('');
 }
@@ -621,13 +658,13 @@ function renderGrid(list) {
   empty.classList.remove('show');
   grid.innerHTML = list.map(n => `
     <div class="card" style="animation: fadeUp 0.3s ease ${Math.random()*0.2}s both">
-      <div class="card-title">${n.titulo}</div>
-      <div class="card-preview">${n.contenido}</div>
+      <div class="card-title">${escHtml(n.titulo)}</div>
+      <div class="card-preview">${escHtml(n.contenido)}</div>
       <div class="card-footer">
         <span class="card-date">Actualizada ${fmt(n.updated_at)}</span>
         <div class="card-actions">
-          <button class="btn-icon" onclick="editNote(event,${n.id})">editar</button>
-          <button class="btn-icon del" onclick="askDelete(event,${n.id})">borrar</button>
+          <button class="btn-icon" onclick="editNote(event,'${n.id}')">editar</button>
+          <button class="btn-icon del" onclick="askDelete(event,'${n.id}')">borrar</button>
         </div>
       </div>
     </div>
@@ -639,6 +676,7 @@ function render(list) {
   renderGrid(list);
 }
 
+// ── Interacción ───────────────────────────────────────────────────────────────
 function filterNotes(q) {
   const filtered = notes.filter(n =>
     n.titulo.toLowerCase().includes(q.toLowerCase()) ||
@@ -679,14 +717,27 @@ function closeModal() {
   deleteTarget = null;
 }
 
-function confirmDelete() {
-  notes = notes.filter(n => n.id !== deleteTarget);
-  closeModal();
-  render(notes);
+async function confirmDelete() {
+  if (!deleteTarget) return;
+  try {
+    await deleteNote(deleteTarget);
+    notes = notes.filter(n => n.id !== deleteTarget);
+    closeModal();
+    render(notes);
+  } catch (e) {
+    closeModal();
+    alert('Error al eliminar la nota. Inténtalo de nuevo.');
+  }
 }
 
-// Init
-render(notes);
+function logout() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  window.location.href = 'auth.html';
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadNotes();
 </script>
 </body>
 </html>

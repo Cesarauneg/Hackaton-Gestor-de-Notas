@@ -533,16 +533,20 @@
 </div>
 
 <script>
-const MAX_CONTENT = 5000;
+// ── Auth guard ──────────────────────────────────────────────────────────────
+const TOKEN = localStorage.getItem('token');
+if (!TOKEN) window.location.href = 'auth.html';
 
-// Demo data
-const NOTES_DB = {
-  1: { id:1, titulo:'Reunión del lunes', contenido:'Revisar el informe de ventas antes de la junta. Preparar diapositivas para el equipo de marketing y confirmar asistencia de los directores.', created_at:'2026-03-13T10:22:00', updated_at:'2026-03-13T10:22:00' },
-  2: { id:2, titulo:'Ideas para el blog', contenido:'Artículo sobre productividad personal. Tips de organización, métodos de escritura y cómo mantener la consistencia en proyectos largos.', created_at:'2026-03-12T16:05:00', updated_at:'2026-03-12T18:30:00' },
+const AUTH_HEADERS = {
+  'Content-Type': 'application/json',
+  'Authorization': `Bearer ${TOKEN}`,
 };
 
+// ── Estado ──────────────────────────────────────────────────────────────────
+const MAX_CONTENT = 5000;
+
 const params = new URLSearchParams(window.location.search);
-const noteId = params.get('id') ? parseInt(params.get('id')) : null;
+const noteId = params.get('id') || null;   // UUID string, no parseInt
 const isNew = !noteId;
 let isDirty = false;
 
@@ -553,27 +557,12 @@ const statusText = document.getElementById('statusText');
 const saveBtn = document.getElementById('saveBtn');
 const deleteBtn = document.getElementById('deleteBtn');
 
+// ── Helpers ──────────────────────────────────────────────────────────────────
 function fmtDate(str) {
   if (!str) return '—';
-  return new Date(str).toLocaleString('es-ES', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
-}
-
-function init() {
-  if (!isNew && NOTES_DB[noteId]) {
-    const n = NOTES_DB[noteId];
-    titleInput.value = n.titulo;
-    contentInput.value = n.contenido;
-    document.getElementById('metaCreated').textContent = fmtDate(n.created_at);
-    document.getElementById('metaUpdated').textContent = fmtDate(n.updated_at);
-    deleteBtn.style.display = 'block';
-    document.title = `Notas — ${n.titulo}`;
-  } else {
-    document.getElementById('metaCreated').textContent = 'Nueva nota';
-    document.getElementById('metaUpdated').textContent = '—';
-  }
-  updateCounts();
-  autoResize(titleInput);
-  setStatus('clean');
+  return new Date(str).toLocaleString('es-ES', {
+    day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit',
+  });
 }
 
 function setStatus(state) {
@@ -585,22 +574,18 @@ function setStatus(state) {
     statusDot.className = 'status-dot saved';
     statusText.textContent = isNew ? 'Nueva nota' : 'Guardada';
     saveBtn.disabled = !isNew;
+  } else if (state === 'saving') {
+    statusDot.className = 'status-dot';
+    statusText.textContent = 'Guardando…';
+    saveBtn.disabled = true;
   }
 }
 
-function onTitleInput() {
-  isDirty = true;
-  autoResize(titleInput);
-  setStatus('dirty');
-  document.getElementById('titleErr').classList.remove('show');
-  document.getElementById('titleErrInline').style.display = 'none';
-}
-
-function onContentInput() {
-  isDirty = true;
-  setStatus('dirty');
-  updateCounts();
-  document.getElementById('contentErr').classList.remove('show');
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
 }
 
 function updateCounts() {
@@ -631,15 +616,115 @@ function validate() {
   return ok;
 }
 
-function saveNote() {
-  if (!validate()) return;
-  // Simulate API call
-  const now = new Date().toISOString();
-  document.getElementById('metaUpdated').textContent = fmtDate(now);
-  if (isNew) document.getElementById('metaCreated').textContent = fmtDate(now);
+// ── API ──────────────────────────────────────────────────────────────────────
+async function init() {
+  if (!isNew) {
+    try {
+      const res = await fetch(`/api/notes/${noteId}`, { headers: AUTH_HEADERS });
+      if (res.status === 401) { localStorage.clear(); window.location.href = 'auth.html'; return; }
+      if (res.status === 403 || res.status === 404) {
+        window.location.href = 'notes-list.html'; return;
+      }
+      const n = await res.json();
+      titleInput.value = n.titulo;
+      contentInput.value = n.contenido;
+      document.getElementById('metaCreated').textContent = fmtDate(n.created_at);
+      document.getElementById('metaUpdated').textContent = fmtDate(n.updated_at);
+      deleteBtn.style.display = 'block';
+      document.title = `Notas — ${n.titulo}`;
+    } catch (e) {
+      console.error('Error cargando nota', e);
+    }
+  } else {
+    document.getElementById('metaCreated').textContent = 'Nueva nota';
+    document.getElementById('metaUpdated').textContent = '—';
+  }
+  updateCounts();
+  autoResize(titleInput);
   setStatus('clean');
-  showToast(isNew ? 'Nota creada correctamente' : 'Nota guardada');
-  isDirty = false;
+}
+
+async function saveNote() {
+  if (!validate()) return;
+  setStatus('saving');
+
+  const body = {
+    titulo: titleInput.value.trim(),
+    contenido: contentInput.value.trim(),
+  };
+
+  try {
+    let res, data;
+    if (isNew) {
+      res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: AUTH_HEADERS,
+        body: JSON.stringify(body),
+      });
+    } else {
+      res = await fetch(`/api/notes/${noteId}`, {
+        method: 'PUT',
+        headers: AUTH_HEADERS,
+        body: JSON.stringify(body),
+      });
+    }
+
+    if (res.status === 401) { localStorage.clear(); window.location.href = 'auth.html'; return; }
+    data = await res.json();
+
+    if (!res.ok) {
+      showToast(data.error || 'Error al guardar.');
+      setStatus('dirty');
+      return;
+    }
+
+    document.getElementById('metaUpdated').textContent = fmtDate(data.updated_at);
+    if (isNew) {
+      document.getElementById('metaCreated').textContent = fmtDate(data.created_at);
+      // Reemplazar URL para que el botón Eliminar aparezca y PUT funcione en recargas
+      history.replaceState(null, '', `note-editor.html?id=${data.id}`);
+      deleteBtn.style.display = 'block';
+    }
+
+    setStatus('clean');
+    showToast(isNew ? 'Nota creada correctamente' : 'Nota guardada');
+    isDirty = false;
+  } catch (e) {
+    showToast('Error de conexión al guardar.');
+    setStatus('dirty');
+  }
+}
+
+async function confirmDelete() {
+  closeModal();
+  try {
+    const res = await fetch(`/api/notes/${noteId}`, {
+      method: 'DELETE',
+      headers: AUTH_HEADERS,
+    });
+    if (res.status === 401) { localStorage.clear(); window.location.href = 'auth.html'; return; }
+    showToast('Nota eliminada');
+    isDirty = false;
+    setTimeout(() => window.location.href = 'notes-list.html', 900);
+  } catch (e) {
+    showToast('Error al eliminar la nota.');
+  }
+}
+
+// ── Eventos ───────────────────────────────────────────────────────────────────
+function onTitleInput() {
+  isDirty = true;
+  autoResize(titleInput);
+  setStatus('dirty');
+  document.getElementById('titleErr').classList.remove('show');
+  document.getElementById('titleErrInline').style.display = 'none';
+}
+
+function onContentInput() {
+  isDirty = true;
+  setStatus('dirty');
+  updateCounts();
+  document.getElementById('contentErr').classList.remove('show');
 }
 
 function goBack() {
@@ -655,19 +740,6 @@ function askDelete() {
 
 function closeModal() {
   document.getElementById('deleteModal').classList.remove('show');
-}
-
-function confirmDelete() {
-  closeModal();
-  showToast('Nota eliminada');
-  setTimeout(() => window.location.href = 'notes-list.html', 900);
-}
-
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2500);
 }
 
 // Toolbar helpers

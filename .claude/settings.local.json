@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd \"/c/Users/dianira.huavas/Documents/notas2/Hackaton-Gestor-de-Notas\" && npm install cors)",
+      "Bash(cd \"/c/Users/dianira.huavas/Documents/notas2/Hackaton-Gestor-de-Notas\" && node --check server.js && node --check controllers/auth.controller.js && node --check controllers/notes.controller.js && node --check middleware/auth.middleware.js && node --check routes/auth.routes.js && node --check routes/notes.routes.js && node --check utils/db.js && echo \"✓ Todos los archivos son sintácticamente válidos\")"
+    ]
+  }
+}
