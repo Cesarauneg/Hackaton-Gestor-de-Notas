@@ -134,6 +134,7 @@
     flex: 1;
     display: flex;
     overflow: hidden;
+    min-height: 0;
   }
 
   /* META PANEL */
@@ -145,6 +146,7 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    min-height: 0;
   }
 
   .meta-section {
@@ -208,6 +210,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    min-height: 0;
     max-width: 760px;
     margin: 0 auto;
     width: 100%;
@@ -296,8 +299,15 @@
     margin: 0 0.3rem;
   }
 
-  .input-content {
+  /* Ruling lines */
+  .lined-area {
     flex: 1;
+    position: relative;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .input-content {
     font-family: 'IBM Plex Mono', monospace;
     font-size: 0.88rem;
     font-weight: 300;
@@ -306,20 +316,15 @@
     border: none;
     outline: none;
     width: 100%;
+    min-height: 100%;
     padding: 1.5rem 0 2rem;
     resize: none;
     line-height: 1.85;
-    overflow-y: auto;
+    overflow: hidden;
+    display: block;
   }
 
   .input-content::placeholder { color: var(--line); }
-
-  /* Ruling lines */
-  .lined-area {
-    flex: 1;
-    position: relative;
-    overflow: hidden;
-  }
 
   .lines-bg {
     position: absolute;
@@ -573,6 +578,7 @@ function init() {
   }
   updateCounts();
   autoResize(titleInput);
+  autoResizeContent();
   setStatus('clean');
 }
 
@@ -600,7 +606,14 @@ function onContentInput() {
   isDirty = true;
   setStatus('dirty');
   updateCounts();
+  autoResizeContent();
   document.getElementById('contentErr').classList.remove('show');
+}
+
+function autoResizeContent() {
+  const el = contentInput;
+  el.style.height = 'auto';
+  el.style.height = Math.max(el.scrollHeight, el.parentElement.clientHeight) + 'px';
 }
 
 function updateCounts() {
