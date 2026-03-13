@@ -134,6 +134,7 @@
     flex: 1;
     display: flex;
     overflow: hidden;
+    min-height: 0;
   }
 
   /* META PANEL */
@@ -145,6 +146,7 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    min-height: 0;
   }
 
   .meta-section {
@@ -208,6 +210,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    min-height: 0;
     max-width: 760px;
     margin: 0 auto;
     width: 100%;
@@ -296,8 +299,15 @@
     margin: 0 0.3rem;
   }
 
-  .input-content {
+  /* Ruling lines */
+  .lined-area {
     flex: 1;
+    position: relative;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .input-content {
     font-family: 'IBM Plex Mono', monospace;
     font-size: 0.88rem;
     font-weight: 300;
@@ -306,20 +316,15 @@
     border: none;
     outline: none;
     width: 100%;
+    min-height: 100%;
     padding: 1.5rem 0 2rem;
     resize: none;
     line-height: 1.85;
-    overflow-y: auto;
+    overflow: hidden;
+    display: block;
   }
 
   .input-content::placeholder { color: var(--line); }
-
-  /* Ruling lines */
-  .lined-area {
-    flex: 1;
-    position: relative;
-    overflow: hidden;
-  }
 
   .lines-bg {
     position: absolute;
@@ -560,9 +565,25 @@ const deleteBtn = document.getElementById('deleteBtn');
 // ── Helpers ──────────────────────────────────────────────────────────────────
 function fmtDate(str) {
   if (!str) return '—';
-  return new Date(str).toLocaleString('es-ES', {
-    day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit',
-  });
+  return new Date(str).toLocaleString('es-ES', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+function init() {
+  if (!isNew && NOTES_DB[noteId]) {
+    const n = NOTES_DB[noteId];
+    titleInput.value = n.titulo;
+    contentInput.value = n.contenido;
+    document.getElementById('metaCreated').textContent = fmtDate(n.created_at);
+    document.getElementById('metaUpdated').textContent = fmtDate(n.updated_at);
+    deleteBtn.style.display = 'block';
+    document.title = `Notas — ${n.titulo}`;
+  } else {
+    document.getElementById('metaCreated').textContent = 'Nueva nota';
+    document.getElementById('metaUpdated').textContent = '—';
+  }
+  updateCounts();
+  autoResize(titleInput);
+  setStatus('clean');
 }
 
 function setStatus(state) {
@@ -581,11 +602,25 @@ function setStatus(state) {
   }
 }
 
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2500);
+function onTitleInput() {
+  isDirty = true;
+  autoResize(titleInput);
+  setStatus('dirty');
+  document.getElementById('titleErr').classList.remove('show');
+  document.getElementById('titleErrInline').style.display = 'none';
+}
+
+function onContentInput() {
+  isDirty = true;
+  setStatus('dirty');
+  updateCounts();
+  document.getElementById('contentErr').classList.remove('show');
+}
+
+function autoResizeContent() {
+  const el = contentInput;
+  el.style.height = 'auto';
+  el.style.height = Math.max(el.scrollHeight, el.parentElement.clientHeight) + 'px';
 }
 
 function updateCounts() {
