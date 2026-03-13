@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notas — Editor</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1714;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --amber: #c8893a;
+    --amber-light: #e8a955;
+    --muted: #8a8070;
+    --line: #d5cfc3;
+    --surface: #faf7f2;
+    --error: #c0392b;
+    --success: #27ae60;
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'IBM Plex Mono', monospace;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    height: 52px;
+    background: var(--ink);
+    display: flex;
+    align-items: center;
+    padding: 0 1.5rem;
+    gap: 1rem;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+
+  .back-btn {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: rgba(255,255,255,0.4);
+    background: none;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    letter-spacing: 0.05em;
+    transition: color 0.2s;
+    padding: 0;
+  }
+
+  .back-btn:hover { color: rgba(255,255,255,0.75); }
+
+  .topbar-sep {
+    width: 1px;
+    height: 18px;
+    background: rgba(255,255,255,0.1);
+  }
+
+  .topbar-status {
+    font-size: 0.68rem;
+    color: rgba(255,255,255,0.25);
+    letter-spacing: 0.08em;
+    flex: 1;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    margin-right: 0.4rem;
+    vertical-align: middle;
+    transition: background 0.3s;
+  }
+
+  .status-dot.saved { background: var(--success); }
+  .status-dot.unsaved { background: var(--amber); }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .btn-save {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.45rem 1.1rem;
+    background: var(--amber);
+    color: var(--ink);
+    border: none;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background 0.2s;
+  }
+
+  .btn-save:hover { background: var(--amber-light); }
+  .btn-save:disabled { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.3); cursor: default; }
+
+  .btn-delete-top {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    padding: 0.45rem 0.9rem;
+    background: rgba(192,57,43,0.15);
+    border: 1px solid rgba(192,57,43,0.3);
+    color: #e07070;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    transition: all 0.2s;
+  }
+
+  .btn-delete-top:hover {
+    background: rgba(192,57,43,0.3);
+    color: #ff9090;
+  }
+
+  /* EDITOR LAYOUT */
+  .editor-wrap {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* META PANEL */
+  .meta-panel {
+    width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .meta-section {
+    padding: 1.2rem 1.2rem 0.8rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .meta-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .meta-value {
+    font-size: 0.75rem;
+    color: var(--ink);
+    line-height: 1.5;
+  }
+
+  .meta-value.muted { color: var(--muted); }
+
+  .char-bar-wrap {
+    margin-top: 0.5rem;
+  }
+
+  .char-bar {
+    height: 3px;
+    background: var(--line);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 0.3rem;
+  }
+
+  .char-bar-fill {
+    height: 100%;
+    background: var(--amber);
+    border-radius: 2px;
+    transition: width 0.2s;
+  }
+
+  .char-count-text {
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+
+  .tip-box {
+    margin: 1.2rem;
+    padding: 0.8rem;
+    background: rgba(200,137,58,0.06);
+    border-left: 2px solid var(--amber);
+    font-size: 0.68rem;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+
+  /* MAIN EDITOR */
+  .editor-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-width: 760px;
+    margin: 0 auto;
+    width: 100%;
+    padding: 0 2rem;
+  }
+
+  .field-title-wrap {
+    padding: 2rem 0 0;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 0;
+  }
+
+  .field-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .field-label span {
+    font-size: 0.6rem;
+    color: var(--error);
+  }
+
+  .input-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--ink);
+    background: none;
+    border: none;
+    outline: none;
+    width: 100%;
+    padding-bottom: 1rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    resize: none;
+    overflow: hidden;
+    min-height: 60px;
+  }
+
+  .input-title::placeholder {
+    color: var(--line);
+  }
+
+  .error-field {
+    font-size: 0.65rem;
+    color: var(--error);
+    padding: 0.3rem 0 0.5rem;
+    display: none;
+  }
+
+  .error-field.show { display: block; }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+
+  .tool-btn {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.85rem;
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+
+  .tool-btn:hover { background: var(--cream); color: var(--ink); }
+
+  .tool-sep {
+    width: 1px; height: 16px;
+    background: var(--line);
+    margin: 0 0.3rem;
+  }
+
+  .input-content {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.88rem;
+    font-weight: 300;
+    color: var(--ink);
+    background: none;
+    border: none;
+    outline: none;
+    width: 100%;
+    padding: 1.5rem 0 2rem;
+    resize: none;
+    line-height: 1.85;
+    overflow-y: auto;
+  }
+
+  .input-content::placeholder { color: var(--line); }
+
+  /* Ruling lines */
+  .lined-area {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .lines-bg {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent calc(1.85em * 0.88rem - 1px),
+      var(--cream) calc(1.85em * 0.88rem - 1px),
+      var(--cream) calc(1.85em * 0.88rem)
+    );
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.73rem;
+    padding: 0.6rem 1.2rem;
+    letter-spacing: 0.06em;
+    opacity: 0;
+    transition: all 0.3s ease;
+    pointer-events: none;
+    z-index: 200;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Delete modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26,23,20,0.7);
+    backdrop-filter: blur(2px);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    background: var(--paper);
+    padding: 2rem;
+    max-width: 380px;
+    width: 90%;
+    border-top: 3px solid var(--error);
+    animation: fadeUp 0.25s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .modal h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .modal p { font-size: 0.75rem; color: var(--muted); line-height: 1.6; margin-bottom: 1.5rem; }
+  .modal-actions { display: flex; gap: 0.75rem; }
+
+  .btn-cancel {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    padding: 0.7rem;
+    background: var(--cream);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .btn-del-confirm {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    padding: 0.7rem;
+    background: var(--error);
+    border: none;
+    cursor: pointer;
+    color: white;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  @media (max-width: 640px) {
+    .meta-panel { display: none; }
+    .editor-main { padding: 0 1rem; }
+    .input-title { font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <button class="back-btn" onclick="goBack()">← Mis notas</button>
+  <div class="topbar-sep"></div>
+  <div class="topbar-status">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Sin cambios</span>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn-delete-top" id="deleteBtn" onclick="askDelete()" style="display:none">Eliminar</button>
+    <button class="btn-save" id="saveBtn" onclick="saveNote()">Guardar</button>
+  </div>
+</div>
+
+<div class="editor-wrap">
+
+  <!-- META PANEL -->
+  <div class="meta-panel">
+    <div class="meta-section">
+      <div class="meta-label">Creada</div>
+      <div class="meta-value" id="metaCreated">—</div>
+    </div>
+    <div class="meta-section">
+      <div class="meta-label">Última edición</div>
+      <div class="meta-value" id="metaUpdated">—</div>
+    </div>
+    <div class="meta-section">
+      <div class="meta-label">Contenido</div>
+      <div class="char-bar-wrap">
+        <div class="char-bar">
+          <div class="char-bar-fill" id="charFill" style="width:0%"></div>
+        </div>
+        <div class="char-count-text" id="charCount">0 / 5000 caracteres</div>
+      </div>
+    </div>
+    <div class="meta-section">
+      <div class="meta-label">Palabras</div>
+      <div class="meta-value" id="wordCount">0</div>
+    </div>
+    <div class="tip-box">
+      Tus notas son privadas. Solo tú puedes verlas, editarlas o eliminarlas.
+    </div>
+  </div>
+
+  <!-- EDITOR MAIN -->
+  <div class="editor-main">
+    <div class="field-title-wrap">
+      <div class="field-label">
+        Título
+        <span id="titleErrInline" style="display:none">Obligatorio</span>
+      </div>
+      <textarea
+        id="titleInput"
+        class="input-title"
+        placeholder="Título de la nota…"
+        maxlength="120"
+        rows="1"
+        oninput="onTitleInput()"
+      ></textarea>
+      <div class="error-field" id="titleErr">El título es obligatorio (máx. 120 caracteres).</div>
+    </div>
+
+    <div class="toolbar">
+      <button class="tool-btn" title="Negrita" onclick="insertWrap('**','**')"><strong>B</strong></button>
+      <button class="tool-btn" title="Cursiva" onclick="insertWrap('_','_')"><em>I</em></button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" title="Elemento de lista" onclick="insertLine('- ')">≡</button>
+      <button class="tool-btn" title="Numerado" onclick="insertLine('1. ')">①</button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" title="Cita" onclick="insertLine('> ')">❝</button>
+      <button class="tool-btn" title="Código" onclick="insertWrap('`','`')">⌥</button>
+    </div>
+
+    <div class="lined-area">
+      <div class="lines-bg"></div>
+      <textarea
+        id="contentInput"
+        class="input-content"
+        placeholder="Escribe aquí tu nota…"
+        maxlength="5000"
+        oninput="onContentInput()"
+      ></textarea>
+    </div>
+    <div class="error-field" id="contentErr">El contenido es obligatorio (máx. 5000 caracteres).</div>
+
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Delete Modal -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal">
+    <h3>¿Eliminar esta nota?</h3>
+    <p>Esta acción no se puede deshacer. La nota desaparecerá permanentemente.</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-del-confirm" onclick="confirmDelete()">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MAX_CONTENT = 5000;
+
+// Demo data
+const NOTES_DB = {
+  1: { id:1, titulo:'Reunión del lunes', contenido:'Revisar el informe de ventas antes de la junta. Preparar diapositivas para el equipo de marketing y confirmar asistencia de los directores.', created_at:'2026-03-13T10:22:00', updated_at:'2026-03-13T10:22:00' },
+  2: { id:2, titulo:'Ideas para el blog', contenido:'Artículo sobre productividad personal. Tips de organización, métodos de escritura y cómo mantener la consistencia en proyectos largos.', created_at:'2026-03-12T16:05:00', updated_at:'2026-03-12T18:30:00' },
+};
+
+const params = new URLSearchParams(window.location.search);
+const noteId = params.get('id') ? parseInt(params.get('id')) : null;
+const isNew = !noteId;
+let isDirty = false;
+
+const titleInput = document.getElementById('titleInput');
+const contentInput = document.getElementById('contentInput');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const saveBtn = document.getElementById('saveBtn');
+const deleteBtn = document.getElementById('deleteBtn');
+
+function fmtDate(str) {
+  if (!str) return '—';
+  return new Date(str).toLocaleString('es-ES', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+function init() {
+  if (!isNew && NOTES_DB[noteId]) {
+    const n = NOTES_DB[noteId];
+    titleInput.value = n.titulo;
+    contentInput.value = n.contenido;
+    document.getElementById('metaCreated').textContent = fmtDate(n.created_at);
+    document.getElementById('metaUpdated').textContent = fmtDate(n.updated_at);
+    deleteBtn.style.display = 'block';
+    document.title = `Notas — ${n.titulo}`;
+  } else {
+    document.getElementById('metaCreated').textContent = 'Nueva nota';
+    document.getElementById('metaUpdated').textContent = '—';
+  }
+  updateCounts();
+  autoResize(titleInput);
+  setStatus('clean');
+}
+
+function setStatus(state) {
+  if (state === 'dirty') {
+    statusDot.className = 'status-dot unsaved';
+    statusText.textContent = 'Cambios sin guardar';
+    saveBtn.disabled = false;
+  } else if (state === 'clean') {
+    statusDot.className = 'status-dot saved';
+    statusText.textContent = isNew ? 'Nueva nota' : 'Guardada';
+    saveBtn.disabled = !isNew;
+  }
+}
+
+function onTitleInput() {
+  isDirty = true;
+  autoResize(titleInput);
+  setStatus('dirty');
+  document.getElementById('titleErr').classList.remove('show');
+  document.getElementById('titleErrInline').style.display = 'none';
+}
+
+function onContentInput() {
+  isDirty = true;
+  setStatus('dirty');
+  updateCounts();
+  document.getElementById('contentErr').classList.remove('show');
+}
+
+function updateCounts() {
+  const len = contentInput.value.length;
+  const pct = Math.min(100, (len / MAX_CONTENT) * 100);
+  document.getElementById('charFill').style.width = pct + '%';
+  document.getElementById('charCount').textContent = `${len} / ${MAX_CONTENT} caracteres`;
+  const words = contentInput.value.trim() ? contentInput.value.trim().split(/\s+/).length : 0;
+  document.getElementById('wordCount').textContent = words;
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+
+function validate() {
+  let ok = true;
+  if (!titleInput.value.trim()) {
+    document.getElementById('titleErr').classList.add('show');
+    document.getElementById('titleErrInline').style.display = 'inline';
+    ok = false;
+  }
+  if (!contentInput.value.trim()) {
+    document.getElementById('contentErr').classList.add('show');
+    ok = false;
+  }
+  return ok;
+}
+
+function saveNote() {
+  if (!validate()) return;
+  // Simulate API call
+  const now = new Date().toISOString();
+  document.getElementById('metaUpdated').textContent = fmtDate(now);
+  if (isNew) document.getElementById('metaCreated').textContent = fmtDate(now);
+  setStatus('clean');
+  showToast(isNew ? 'Nota creada correctamente' : 'Nota guardada');
+  isDirty = false;
+}
+
+function goBack() {
+  if (isDirty) {
+    if (!confirm('Tienes cambios sin guardar. ¿Salir de todas formas?')) return;
+  }
+  window.location.href = 'notes-list.html';
+}
+
+function askDelete() {
+  document.getElementById('deleteModal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('deleteModal').classList.remove('show');
+}
+
+function confirmDelete() {
+  closeModal();
+  showToast('Nota eliminada');
+  setTimeout(() => window.location.href = 'notes-list.html', 900);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Toolbar helpers
+function insertWrap(before, after) {
+  const el = contentInput;
+  const s = el.selectionStart, e = el.selectionEnd;
+  const sel = el.value.substring(s, e);
+  el.value = el.value.substring(0, s) + before + sel + after + el.value.substring(e);
+  el.selectionStart = s + before.length;
+  el.selectionEnd = e + before.length;
+  el.focus();
+  onContentInput();
+}
+
+function insertLine(prefix) {
+  const el = contentInput;
+  const s = el.selectionStart;
+  const lineStart = el.value.lastIndexOf('\n', s - 1) + 1;
+  el.value = el.value.substring(0, lineStart) + prefix + el.value.substring(lineStart);
+  el.selectionStart = el.selectionEnd = lineStart + prefix.length;
+  el.focus();
+  onContentInput();
+}
+
+window.addEventListener('beforeunload', e => {
+  if (isDirty) { e.preventDefault(); e.returnValue = ''; }
+});
+
+init();
+</script>
+</body>
+</html>

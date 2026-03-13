@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notas — Mis notas</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1714;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --amber: #c8893a;
+    --amber-light: #e8a955;
+    --muted: #8a8070;
+    --line: #d5cfc3;
+    --surface: #faf7f2;
+    --error: #c0392b;
+    --sidebar: 260px;
+  }
+
+  body {
+    font-family: 'IBM Plex Mono', monospace;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: var(--sidebar);
+    background: var(--ink);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .sidebar::after {
+    content: '';
+    position: absolute;
+    bottom: -60px; right: -60px;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    border: 1px solid rgba(200,137,58,0.15);
+    pointer-events: none;
+  }
+
+  .sidebar-header {
+    padding: 1.8rem 1.5rem 1.5rem;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    color: var(--paper);
+    display: flex;
+    align-items: baseline;
+    gap: 0.3rem;
+  }
+
+  .logo em { color: var(--amber); font-style: italic; }
+
+  .user-info {
+    margin-top: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  .avatar {
+    width: 32px; height: 32px;
+    background: var(--amber);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem;
+    color: var(--ink);
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .user-name {
+    font-size: 0.73rem;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sidebar-search {
+    padding: 1rem 1.2rem;
+  }
+
+  .search-wrap {
+    position: relative;
+  }
+
+  .search-wrap input {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.7);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    padding: 0.6rem 0.8rem 0.6rem 2.2rem;
+    outline: none;
+    border-radius: 0;
+    transition: border-color 0.2s;
+  }
+
+  .search-wrap input::placeholder { color: rgba(255,255,255,0.25); }
+  .search-wrap input:focus { border-color: rgba(200,137,58,0.4); }
+
+  .search-icon {
+    position: absolute;
+    left: 0.7rem; top: 50%;
+    transform: translateY(-50%);
+    color: rgba(255,255,255,0.25);
+    font-size: 0.75rem;
+    pointer-events: none;
+  }
+
+  .sidebar-label {
+    padding: 0 1.2rem 0.5rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.25);
+  }
+
+  .notes-nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 0.6rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.1) transparent;
+  }
+
+  .note-item {
+    padding: 0.8rem 0.9rem;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: background 0.15s;
+    position: relative;
+    margin-bottom: 1px;
+  }
+
+  .note-item:hover { background: rgba(255,255,255,0.04); }
+
+  .note-item.active {
+    background: rgba(200,137,58,0.12);
+  }
+
+  .note-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 2px;
+    background: var(--amber);
+  }
+
+  .note-title {
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.75);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 0.25rem;
+  }
+
+  .note-item.active .note-title { color: var(--amber-light); }
+
+  .note-date {
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.25);
+    letter-spacing: 0.03em;
+  }
+
+  .note-preview {
+    font-size: 0.68rem;
+    color: rgba(255,255,255,0.3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 0.15rem;
+  }
+
+  .sidebar-footer {
+    padding: 1rem 1.2rem;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .btn-new {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    padding: 0.65rem;
+    background: var(--amber);
+    color: var(--ink);
+    border: none;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: background 0.2s;
+    font-weight: 500;
+  }
+
+  .btn-new:hover { background: var(--amber-light); }
+
+  .btn-logout {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    padding: 0.65rem 0.8rem;
+    background: rgba(255,255,255,0.05);
+    color: rgba(255,255,255,0.4);
+    border: 1px solid rgba(255,255,255,0.08);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-logout:hover {
+    background: rgba(192,57,43,0.15);
+    color: #e07070;
+    border-color: rgba(192,57,43,0.3);
+  }
+
+  /* MAIN */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .topbar {
+    padding: 1.2rem 2rem;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .topbar-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 400;
+  }
+
+  .topbar-meta {
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .topbar-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .sort-select {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.4rem 0.7rem;
+    background: var(--cream);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    outline: none;
+    cursor: pointer;
+  }
+
+  /* NOTES GRID */
+  .notes-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 2rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  .notes-count {
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .notes-count::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 1.4rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--amber);
+    transform: scaleX(0);
+    transition: transform 0.25s ease;
+    transform-origin: left;
+  }
+
+  .card:hover {
+    border-color: var(--amber);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+  }
+
+  .card:hover::before { transform: scaleX(1); }
+
+  .card-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.3;
+    margin-bottom: 0.6rem;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-preview {
+    font-size: 0.75rem;
+    color: var(--muted);
+    line-height: 1.65;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .card-footer {
+    margin-top: 1rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .card-date {
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+
+  .card-actions {
+    display: flex;
+    gap: 0.4rem;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .card:hover .card-actions { opacity: 1; }
+
+  .btn-icon {
+    background: none;
+    border: 1px solid var(--line);
+    padding: 0.3rem 0.5rem;
+    font-size: 0.65rem;
+    cursor: pointer;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    transition: all 0.15s;
+  }
+
+  .btn-icon:hover { border-color: var(--amber); color: var(--amber); }
+  .btn-icon.del:hover { border-color: var(--error); color: var(--error); }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 5rem 2rem;
+    color: var(--muted);
+    display: none;
+  }
+
+  .empty.show { display: block; }
+
+  .empty-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.3;
+  }
+
+  .empty h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    font-weight: 400;
+    font-style: italic;
+    margin-bottom: 0.5rem;
+    color: var(--ink);
+    opacity: 0.5;
+  }
+
+  .empty p { font-size: 0.75rem; line-height: 1.6; }
+
+  /* Delete modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26,23,20,0.7);
+    backdrop-filter: blur(2px);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    background: var(--paper);
+    padding: 2rem;
+    max-width: 380px;
+    width: 90%;
+    border-top: 3px solid var(--error);
+    animation: fadeUp 0.25s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .modal h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .modal p {
+    font-size: 0.75rem;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 1.5rem;
+  }
+
+  .modal-actions { display: flex; gap: 0.75rem; }
+
+  .btn-cancel {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    padding: 0.7rem;
+    background: var(--cream);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .btn-delete {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    padding: 0.7rem;
+    background: var(--error);
+    border: none;
+    cursor: pointer;
+    color: white;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">No<em>tas</em></div>
+    <div class="user-info">
+      <div class="avatar">JD</div>
+      <span class="user-name">juan.doe@correo.com</span>
+    </div>
+  </div>
+
+  <div class="sidebar-search">
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input type="text" placeholder="Buscar..." oninput="filterNotes(this.value)" autocomplete="off">
+    </div>
+  </div>
+
+  <div class="sidebar-label">Mis notas</div>
+
+  <nav class="notes-nav" id="notesNav">
+    <!-- Generated by JS -->
+  </nav>
+
+  <div class="sidebar-footer">
+    <button class="btn-new" onclick="newNote()">+ Nueva nota</button>
+    <button class="btn-logout" onclick="window.location.href='auth.html'" title="Cerrar sesión">⏻</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title">Mis notas</div>
+      <div class="topbar-meta" id="topbarMeta">6 notas</div>
+    </div>
+    <div class="topbar-actions">
+      <select class="sort-select" onchange="sortNotes(this.value)">
+        <option value="newest">Más recientes</option>
+        <option value="oldest">Más antiguas</option>
+        <option value="az">A → Z</option>
+      </select>
+      <button class="btn-new" onclick="newNote()" style="padding: 0.4rem 1rem; font-size: 0.7rem;">+ Nueva</button>
+    </div>
+  </div>
+
+  <div class="notes-area">
+    <div class="notes-count" id="notesCount">6 notas</div>
+
+    <div class="empty" id="emptyState">
+      <div class="empty-icon">✎</div>
+      <h3>Sin notas todavía</h3>
+      <p>Crea tu primera nota con el botón <strong>+ Nueva nota</strong>.</p>
+    </div>
+
+    <div class="notes-grid" id="notesGrid"></div>
+  </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal">
+    <h3>¿Eliminar nota?</h3>
+    <p>Esta acción no se puede deshacer. La nota desaparecerá permanentemente.</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-delete" onclick="confirmDelete()">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const NOTES = [
+  { id:1, titulo:'Reunión del lunes', contenido:'Revisar el informe de ventas antes de la junta. Preparar diapositivas para el equipo de marketing y confirmar asistencia de los directores.', created_at:'2026-03-13T10:22:00', updated_at:'2026-03-13T10:22:00' },
+  { id:2, titulo:'Ideas para el blog', contenido:'Artículo sobre productividad personal. Tips de organización, métodos de escritura y cómo mantener la consistencia en proyectos largos.', created_at:'2026-03-12T16:05:00', updated_at:'2026-03-12T18:30:00' },
+  { id:3, titulo:'Receta de focaccia', contenido:'500g harina, 350ml agua tibia, 7g levadura seca, 10g sal, 50ml aceite de oliva. Fermentar 2 horas a temperatura ambiente. Hornear 220°C.', created_at:'2026-03-11T09:10:00', updated_at:'2026-03-11T09:10:00' },
+  { id:4, titulo:'Libros pendientes', contenido:'El nombre del viento — Patrick Rothfuss. Dune — Frank Herbert. Cien años de soledad — García Márquez. La biblioteca de Babel — Borges.', created_at:'2026-03-10T21:00:00', updated_at:'2026-03-10T21:00:00' },
+  { id:5, titulo:'Gastos de marzo', contenido:'Alquiler: 850€ / Supermercado: 120€ / Internet: 35€ / Transporte: 45€ / Ocio: 80€. Total estimado: 1.130€', created_at:'2026-03-01T08:00:00', updated_at:'2026-03-08T12:00:00' },
+  { id:6, titulo:'Contraseñas de prueba', contenido:'No almacenes contraseñas reales aquí. Usa un gestor de contraseñas dedicado como Bitwarden o 1Password para mayor seguridad.', created_at:'2026-02-28T14:30:00', updated_at:'2026-02-28T14:30:00' },
+];
+
+let notes = [...NOTES];
+let deleteTarget = null;
+
+function fmt(dateStr) {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('es-ES', { day:'numeric', month:'short', year:'numeric' });
+}
+
+function renderSidebar(list) {
+  const nav = document.getElementById('notesNav');
+  nav.innerHTML = list.map(n => `
+    <div class="note-item" onclick="openNote(${n.id})">
+      <div class="note-title">${n.titulo}</div>
+      <div class="note-date">${fmt(n.updated_at)}</div>
+      <div class="note-preview">${n.contenido.substring(0,50)}…</div>
+    </div>
+  `).join('');
+}
+
+function renderGrid(list) {
+  const grid = document.getElementById('notesGrid');
+  const empty = document.getElementById('emptyState');
+  const count = document.getElementById('notesCount');
+  const meta = document.getElementById('topbarMeta');
+
+  const label = `${list.length} nota${list.length !== 1 ? 's' : ''}`;
+  count.textContent = label;
+  meta.textContent = label;
+
+  if (!list.length) {
+    grid.innerHTML = '';
+    empty.classList.add('show');
+    return;
+  }
+  empty.classList.remove('show');
+  grid.innerHTML = list.map(n => `
+    <div class="card" style="animation: fadeUp 0.3s ease ${Math.random()*0.2}s both">
+      <div class="card-title">${n.titulo}</div>
+      <div class="card-preview">${n.contenido}</div>
+      <div class="card-footer">
+        <span class="card-date">Actualizada ${fmt(n.updated_at)}</span>
+        <div class="card-actions">
+          <button class="btn-icon" onclick="editNote(event,${n.id})">editar</button>
+          <button class="btn-icon del" onclick="askDelete(event,${n.id})">borrar</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function render(list) {
+  renderSidebar(list);
+  renderGrid(list);
+}
+
+function filterNotes(q) {
+  const filtered = notes.filter(n =>
+    n.titulo.toLowerCase().includes(q.toLowerCase()) ||
+    n.contenido.toLowerCase().includes(q.toLowerCase())
+  );
+  render(filtered);
+}
+
+function sortNotes(mode) {
+  const sorted = [...notes];
+  if (mode === 'newest') sorted.sort((a,b) => new Date(b.updated_at) - new Date(a.updated_at));
+  if (mode === 'oldest') sorted.sort((a,b) => new Date(a.updated_at) - new Date(b.updated_at));
+  if (mode === 'az') sorted.sort((a,b) => a.titulo.localeCompare(b.titulo));
+  render(sorted);
+}
+
+function openNote(id) {
+  window.location.href = `note-editor.html?id=${id}`;
+}
+
+function editNote(e, id) {
+  e.stopPropagation();
+  window.location.href = `note-editor.html?id=${id}`;
+}
+
+function newNote() {
+  window.location.href = 'note-editor.html';
+}
+
+function askDelete(e, id) {
+  e.stopPropagation();
+  deleteTarget = id;
+  document.getElementById('deleteModal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('deleteModal').classList.remove('show');
+  deleteTarget = null;
+}
+
+function confirmDelete() {
+  notes = notes.filter(n => n.id !== deleteTarget);
+  closeModal();
+  render(notes);
+}
+
+// Init
+render(notes);
+</script>
+</body>
+</html>

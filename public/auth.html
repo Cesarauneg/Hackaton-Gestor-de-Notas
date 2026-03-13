@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notas — Acceso</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1714;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --amber: #c8893a;
+    --amber-light: #e8a955;
+    --muted: #8a8070;
+    --line: #d5cfc3;
+    --error: #c0392b;
+  }
+
+  body {
+    font-family: 'IBM Plex Mono', monospace;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: hidden;
+  }
+
+  /* LEFT PANEL */
+  .panel-left {
+    background: var(--ink);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 3rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel-left::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 39px,
+      rgba(255,255,255,0.03) 39px,
+      rgba(255,255,255,0.03) 40px
+    );
+  }
+
+  .panel-left::after {
+    content: '';
+    position: absolute;
+    bottom: -80px;
+    right: -80px;
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    border: 1px solid rgba(200, 137, 58, 0.2);
+  }
+
+  .brand {
+    position: relative;
+    z-index: 1;
+  }
+
+  .brand-mark {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--amber);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .brand-mark::before {
+    content: '';
+    display: block;
+    width: 24px;
+    height: 1px;
+    background: var(--amber);
+  }
+
+  .brand h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 3.5rem;
+    font-weight: 700;
+    color: var(--paper);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  .brand h1 em {
+    font-style: italic;
+    color: var(--amber);
+  }
+
+  .tagline {
+    margin-top: 1.5rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.7;
+    letter-spacing: 0.03em;
+    max-width: 260px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .decoration {
+    position: relative;
+    z-index: 1;
+  }
+
+  .deco-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 7rem;
+    font-weight: 700;
+    font-style: italic;
+    color: rgba(255,255,255,0.03);
+    line-height: 1;
+    user-select: none;
+    margin-bottom: -1rem;
+  }
+
+  .deco-line {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: rgba(255,255,255,0.15);
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .deco-line::before, .deco-line::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255,255,255,0.1);
+  }
+
+  /* RIGHT PANEL */
+  .panel-right {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem;
+    position: relative;
+  }
+
+  .panel-right::before {
+    content: '';
+    position: absolute;
+    top: 2rem;
+    right: 2rem;
+    width: 80px;
+    height: 80px;
+    border-top: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+  }
+
+  .panel-right::after {
+    content: '';
+    position: absolute;
+    bottom: 2rem;
+    left: 2rem;
+    width: 80px;
+    height: 80px;
+    border-bottom: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+  }
+
+  .auth-box {
+    width: 100%;
+    max-width: 360px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 2.5rem;
+    gap: 0.5rem;
+  }
+
+  .tab {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.75rem 1.2rem;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    position: relative;
+    transition: color 0.2s;
+  }
+
+  .tab.active {
+    color: var(--ink);
+  }
+
+  .tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0; right: 0;
+    height: 2px;
+    background: var(--amber);
+  }
+
+  .form-group {
+    margin-bottom: 1.4rem;
+  }
+
+  label {
+    display: block;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  input {
+    width: 100%;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.88rem;
+    padding: 0.8rem 1rem;
+    background: var(--cream);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    appearance: none;
+    border-radius: 0;
+  }
+
+  input:focus {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px rgba(200,137,58,0.12);
+  }
+
+  input.error {
+    border-color: var(--error);
+  }
+
+  .error-msg {
+    font-size: 0.68rem;
+    color: var(--error);
+    margin-top: 0.35rem;
+    letter-spacing: 0.04em;
+    display: none;
+  }
+
+  .error-msg.show { display: block; }
+
+  .hint {
+    font-size: 0.68rem;
+    color: var(--muted);
+    margin-top: 0.35rem;
+    letter-spacing: 0.02em;
+  }
+
+  .btn-primary {
+    width: 100%;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.95rem;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    cursor: pointer;
+    margin-top: 0.5rem;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.2s;
+  }
+
+  .btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--amber);
+    transform: translateX(-101%);
+    transition: transform 0.3s ease;
+    z-index: 0;
+  }
+
+  .btn-primary:hover::after { transform: translateX(0); }
+  .btn-primary span { position: relative; z-index: 1; }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 1.8rem 0;
+    color: var(--muted);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+  }
+
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .form-section { display: none; }
+  .form-section.active { display: block; animation: fadeUp 0.4s ease both; }
+
+  .alert {
+    padding: 0.75rem 1rem;
+    font-size: 0.75rem;
+    margin-bottom: 1.5rem;
+    border-left: 3px solid;
+    display: none;
+  }
+  .alert.error { border-color: var(--error); background: rgba(192,57,43,0.06); color: var(--error); }
+  .alert.success { border-color: #27ae60; background: rgba(39,174,96,0.06); color: #1a7a40; }
+  .alert.show { display: block; }
+
+  @media (max-width: 768px) {
+    body { grid-template-columns: 1fr; }
+    .panel-left { display: none; }
+    .panel-right { padding: 2rem 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="panel-left">
+  <div class="brand">
+    <div class="brand-mark">Gestor privado</div>
+    <h1>Tus<br><em>notas,</em><br>solo tuyas.</h1>
+    <p class="tagline">Un espacio seguro donde cada palabra que escribes pertenece únicamente a ti. Cifrado, privado, simple.</p>
+  </div>
+  <div class="decoration">
+    <div class="deco-text">N</div>
+    <div class="deco-line">privacidad total</div>
+  </div>
+</div>
+
+<div class="panel-right">
+  <div class="auth-box">
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('login')">Entrar</button>
+      <button class="tab" onclick="switchTab('register')">Registrarse</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div class="form-section active" id="loginForm">
+      <div class="alert error" id="loginError">Credenciales incorrectas. Inténtalo de nuevo.</div>
+      <div class="form-group">
+        <label for="loginEmail">Correo electrónico</label>
+        <input type="email" id="loginEmail" placeholder="tu@correo.com" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label for="loginPass">Contraseña</label>
+        <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button class="btn-primary" onclick="handleLogin()"><span>Iniciar sesión →</span></button>
+    </div>
+
+    <!-- REGISTER -->
+    <div class="form-section" id="registerForm">
+      <div class="alert error" id="registerError">Este correo ya está en uso.</div>
+      <div class="alert success" id="registerSuccess">Cuenta creada. Ya puedes iniciar sesión.</div>
+      <div class="form-group">
+        <label for="regUser">Nombre de usuario</label>
+        <input type="text" id="regUser" placeholder="mi_usuario" maxlength="32">
+        <span class="hint">Solo letras, números y guiones bajos.</span>
+        <span class="error-msg" id="regUserErr">El nombre de usuario es obligatorio.</span>
+      </div>
+      <div class="form-group">
+        <label for="regEmail">Correo electrónico</label>
+        <input type="email" id="regEmail" placeholder="tu@correo.com">
+        <span class="error-msg" id="regEmailErr">Introduce un correo válido.</span>
+      </div>
+      <div class="form-group">
+        <label for="regPass">Contraseña</label>
+        <input type="password" id="regPass" placeholder="Mínimo 8 caracteres" maxlength="64">
+        <span class="hint">Mínimo 8 caracteres.</span>
+        <span class="error-msg" id="regPassErr">La contraseña debe tener al menos 8 caracteres.</span>
+      </div>
+      <div class="form-group">
+        <label for="regPass2">Confirmar contraseña</label>
+        <input type="password" id="regPass2" placeholder="Repite la contraseña" maxlength="64">
+        <span class="error-msg" id="regPass2Err">Las contraseñas no coinciden.</span>
+      </div>
+      <button class="btn-primary" onclick="handleRegister()"><span>Crear cuenta →</span></button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'));
+  });
+  document.getElementById('loginForm').classList.toggle('active', tab === 'login');
+  document.getElementById('registerForm').classList.toggle('active', tab === 'register');
+}
+
+function handleLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const err = document.getElementById('loginError');
+
+  if (!email || !pass) {
+    err.textContent = 'Por favor, completa todos los campos.';
+    err.classList.add('show'); return;
+  }
+  err.classList.remove('show');
+  // Simulated: redirect to notes list
+  window.location.href = 'notes-list.html';
+}
+
+function handleRegister() {
+  let valid = true;
+  const user = document.getElementById('regUser').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass = document.getElementById('regPass').value;
+  const pass2 = document.getElementById('regPass2').value;
+
+  [['regUser','regUserErr', !user],
+   ['regEmail','regEmailErr', !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)],
+   ['regPass','regPassErr', pass.length < 8],
+   ['regPass2','regPass2Err', pass !== pass2]
+  ].forEach(([inputId, errId, condition]) => {
+    document.getElementById(inputId).classList.toggle('error', condition);
+    document.getElementById(errId).classList.toggle('show', condition);
+    if (condition) valid = false;
+  });
+
+  if (!valid) return;
+  document.getElementById('registerSuccess').classList.add('show');
+  document.getElementById('registerError').classList.remove('show');
+  setTimeout(() => switchTab('login'), 1800);
+}
+</script>
+</body>
+</html>
